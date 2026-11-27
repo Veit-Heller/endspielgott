@@ -1,0 +1,37 @@
+name: Endspielgott
+options:
+  bundleIdPrefix: com.endspielgott
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Endspielgott:
+    type: application
+    platform: iOS
+    sources:
+      - Endspielgott
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.endspielgott.app
+        DEVELOPMENT_TEAM: NK46X2TG3J
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        INFOPLIST_KEY_CFBundleDisplayName: Endspielgott
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+    postCompileScripts:
+      - name: Web-App in das Bundle kopieren
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          SRC="${SRCROOT}/.."
+          DST="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web"
+          rm -rf "$DST"
+          mkdir -p "$DST"
+          cp "$SRC"/bauern-generator-sf.html "$SRC"/*.js "$SRC"/stockfish.wasm "$DST"/

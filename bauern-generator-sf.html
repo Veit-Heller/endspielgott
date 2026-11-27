@@ -18,6 +18,7 @@
 <script src="endgame-catalog.js"></script>
 <script src="stockfish-multipv-claude.js"></script>
 <script src="explain-prompt.js"></script>
+<script src="openings-catalog.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap');
@@ -50,6 +51,9 @@ body{font-family:'Nunito',sans-serif;background:var(--app-bg);color:var(--app-te
 .training-play-btn:active{transform:scale(.98);filter:brightness(.95);}
 .training-play-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
 .training-play-btn .play-tri{font-size:12px;opacity:.85;}
+.training-full-btn{margin-top:10px;width:100%;padding:13px 18px;border-radius:14px;border:1px solid var(--app-border);background:var(--app-surface2);color:var(--app-text);font-family:inherit;font-size:15px;font-weight:900;cursor:pointer;}
+.training-full-btn:active{transform:scale(.98);filter:brightness(.95);}
+.training-full-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
 .play-stack{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;}
 .settings-sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.52);z-index:2000;opacity:0;pointer-events:none;transition:opacity .22s ease;}
 .settings-sheet-backdrop.is-open{opacity:1;pointer-events:auto;}
@@ -307,6 +311,61 @@ input[type=range]{flex:1;accent-color:#8B5E3C;}
 #app .sit-warn-wrap{background:linear-gradient(180deg,#2a2224,#252022);border-color:rgba(242,199,199,.35);}
 #app .sit-tip{background:linear-gradient(135deg,#2a2824,#252320);}
 #app .board-outer{box-shadow:0 12px 40px rgba(0,0,0,.5);}
+
+/* ── Eröffnungstrainer ── */
+.openings-card{width:100%;background:var(--app-surface);border:1px solid var(--app-border);border-radius:20px;padding:18px 16px 12px;box-shadow:0 8px 32px rgba(0,0,0,.35);}
+.op-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.op-title{font-size:22px;font-weight:900;color:var(--app-text);letter-spacing:-.01em;}
+.op-sub{font-size:12px;font-weight:700;color:var(--app-muted);margin-top:2px;}
+.op-goal{min-width:104px;text-align:right;}
+.op-goal-lbl{font-size:11px;font-weight:800;color:var(--app-accent-warm);}
+.op-goal-bar,.ot-progress{height:6px;border-radius:3px;background:var(--app-surface2);overflow:hidden;margin-top:6px;}
+.op-goal-bar>div,.ot-progress>div{height:100%;background:var(--app-accent-warm);border-radius:3px;transition:width .3s ease;}
+.op-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+.op-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--app-border);background:var(--app-surface2);color:var(--app-text);font-family:inherit;text-align:left;cursor:pointer;}
+.op-row:active{transform:scale(.99);filter:brightness(.95);}
+.op-icon{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--app-accent-warm) var(--op-pct),rgba(255,255,255,.12) 0);}
+.op-icon>span{width:34px;height:34px;border-radius:50%;background:var(--app-surface);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.op-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.op-name{font-size:15px;font-weight:900;}
+.op-meta{font-size:11px;font-weight:700;color:var(--app-muted);}
+.op-chev{font-size:20px;color:var(--app-muted);}
+.op-badge{flex-shrink:0;font-size:10px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--app-muted);}
+.op-badge-due{background:rgba(201,162,39,.2);color:var(--app-accent-warm);}
+.op-badge-ok{background:rgba(120,180,255,.16);color:#9cc4ff;}
+.op-badge-done{background:rgba(110,200,130,.18);color:#8fd6a2;}
+.op-stars{display:flex;gap:3px;margin-top:3px;}
+.op-stars i{width:14px;height:4px;border-radius:2px;background:rgba(255,255,255,.14);}
+.op-stars i.on{background:var(--app-accent-warm);}
+.op-blurb{font-size:14px;font-weight:700;color:var(--app-text);line-height:1.4;margin:0;}
+.op-sec{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--app-muted);margin-top:16px;}
+.op-line .op-name{font-size:14px;}
+.opening-trainer{display:none;width:100%;background:var(--app-surface);border:1px solid var(--app-border);border-radius:18px;padding:14px;flex-direction:column;gap:10px;}
+.ot-head{display:flex;align-items:center;gap:10px;}
+.ot-head .icon-btn{flex-shrink:0;width:34px;height:34px;font-size:14px;}
+.ot-names{flex:1;min-width:0;}
+.ot-title{font-size:15px;font-weight:900;color:var(--app-text);}
+.ot-line{font-size:11px;font-weight:700;color:var(--app-muted);}
+.ot-mode{font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;}
+.ot-mode.is-learn{background:rgba(120,180,255,.16);color:#9cc4ff;}
+.ot-mode.is-quiz{background:rgba(201,162,39,.2);color:var(--app-accent-warm);}
+.ot-coach{display:flex;gap:10px;align-items:flex-start;background:#252528;border:1px solid var(--app-border);border-radius:14px;padding:12px;min-height:74px;}
+.ot-owl{font-size:24px;line-height:1;}
+.ot-text{flex:1;font-size:14px;font-weight:700;line-height:1.45;color:var(--app-text);}
+.ot-fb{color:var(--app-muted);margin-bottom:6px;}
+.ot-ok{color:#8fd6a2;font-weight:900;}
+.ot-prompt b{color:var(--app-accent-warm);font-weight:900;}
+.ot-bad{color:#f0a3a3;}
+.ot-moves{font-size:12px;font-weight:700;color:var(--app-muted);line-height:1.5;}
+.ot-actions{display:flex;flex-wrap:wrap;gap:8px;}
+.ot-actions .btn{flex:1 1 44%;min-width:0;}
+.ot-actions .btn:disabled{opacity:.45;cursor:not-allowed;}
+.sq.ot-from{box-shadow:inset 0 0 0 4px rgba(64,150,255,.9);}
+.sq.ot-to{box-shadow:inset 0 0 0 4px rgba(64,200,120,.95);}
+@keyframes ot-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#board.ot-shake{animation:ot-shake .32s ease;}
+body.opening-mode .opening-trainer{display:flex;}
+body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.opening-mode #evalrow,body.opening-mode #move-card,body.opening-mode #situation-panel,body.opening-mode #btnrow{display:none!important;}
 </style>
 </head>
 <body>
@@ -321,11 +380,14 @@ input[type=range]{flex:1;accent-color:#8B5E3C;}
     <button type="button" class="icon-btn" id="settings-open-btn" aria-label="Einstellungen öffnen" onclick="openSettingsSheet()">⚙</button>
   </header>
 
+  <section class="openings-card" id="openings-card" aria-label="Eröffnungen lernen"></section>
+
   <section class="training-hero-card" aria-label="Training heute">
     <div class="training-hero-day" id="hero-weekday">—</div>
     <div class="training-hero-date" id="hero-date">—</div>
     <p class="training-hero-sub">Endspiel gegen Tobold · Stellung teilen mit dem Challenge-Link</p>
     <button type="button" class="training-play-btn" id="hero-play-btn" onclick="generatePosition()" disabled>▶ Training starten</button>
+    <button type="button" class="training-full-btn" id="hero-full-btn" onclick="startFullGame()" title="Klassische Startaufstellung — du spielst Weiß gegen Tobold, jeder Zug wird bewertet" disabled>♟ Ganze Partie spielen</button>
   </section>
 
   <div class="play-stack">
@@ -341,6 +403,19 @@ input[type=range]{flex:1;accent-color:#8B5E3C;}
       </div>
     </div>
   </div>
+
+  <section class="opening-trainer" id="opening-trainer" aria-label="Eröffnungstrainer">
+    <div class="ot-head">
+      <button type="button" class="icon-btn" onclick="OpeningTrainer.exit()" aria-label="Eröffnungstraining beenden">✕</button>
+      <div class="ot-names"><div class="ot-title" id="ot-title"></div><div class="ot-line" id="ot-line"></div></div>
+      <span class="ot-mode" id="ot-mode"></span>
+    </div>
+    <div class="ot-progress"><div id="ot-bar" style="width:0"></div></div>
+    <div class="ot-coach"><span class="ot-owl" aria-hidden="true">🦉</span><div class="ot-text" id="ot-text"></div></div>
+    <div class="ot-moves" id="ot-moves"></div>
+    <div class="ot-actions" id="ot-actions"></div>
+    <div class="explain-box" id="ot-explain"></div>
+  </section>
 
   <div class="evalrow" id="evalrow">
     <div class="evalrow-default" id="evalrow-default">
@@ -466,6 +541,16 @@ input[type=range]{flex:1;accent-color:#8B5E3C;}
   </div>
 
   </div><!-- /.play-stack -->
+
+  <div class="settings-sheet-backdrop" id="opening-backdrop" onclick="OpeningTrainer.closeSheet()" aria-hidden="true"></div>
+  <div class="settings-sheet" id="opening-sheet" role="dialog" aria-modal="true" aria-labelledby="opening-sheet-title" aria-hidden="true">
+    <div class="settings-sheet-handle" aria-hidden="true"></div>
+    <div class="settings-sheet-head">
+      <button type="button" class="icon-btn settings-sheet-close" onclick="OpeningTrainer.closeSheet()" aria-label="Schließen">✕</button>
+      <div class="settings-sheet-title" id="opening-sheet-title"></div>
+    </div>
+    <div class="settings-sheet-body" id="opening-sheet-body"></div>
+  </div>
 
   <div class="settings-sheet-backdrop" id="settings-backdrop" onclick="closeSettingsSheet()" aria-hidden="true"></div>
   <div class="settings-sheet" id="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-sheet-title" aria-hidden="true">
@@ -637,18 +722,18 @@ function drawKnight(w, flip) {
   , flip);
 }
 var PSVG = {
-  wP: function() { return drawPawn(true); },
-  bP: function() { return drawPawn(false, true); },
-  wK: function() { return drawKing(true); },
-  bK: function() { return drawKing(false, true); },
-  wQ: function() { return drawQueen(true); },
-  bQ: function() { return drawQueen(false, true); },
-  wR: function() { return drawRook(true); },
-  bR: function() { return drawRook(false, true); },
-  wB: function() { return drawBishop(true); },
-  bB: function() { return drawBishop(false, true); },
-  wN: function() { return drawKnight(true); },
-  bN: function() { return drawKnight(false, true); }
+  wP: function() { return drawPawn(true, boardFlipped); },
+  bP: function() { return drawPawn(false, !boardFlipped); },
+  wK: function() { return drawKing(true, boardFlipped); },
+  bK: function() { return drawKing(false, !boardFlipped); },
+  wQ: function() { return drawQueen(true, boardFlipped); },
+  bQ: function() { return drawQueen(false, !boardFlipped); },
+  wR: function() { return drawRook(true, boardFlipped); },
+  bR: function() { return drawRook(false, !boardFlipped); },
+  wB: function() { return drawBishop(true, boardFlipped); },
+  bB: function() { return drawBishop(false, !boardFlipped); },
+  wN: function() { return drawKnight(true, boardFlipped); },
+  bN: function() { return drawKnight(false, !boardFlipped); }
 };
 
 // ── STOCKFISH ─────────────────────────────────────────
@@ -707,7 +792,9 @@ function initStockfish() {
 // Returns Promise<{bestmove, lines}>
 // cp in lines is ALWAYS from side-to-move perspective
 // multipv: 1 = Standard; 2+ = mehrere PV-Zeilen in lines bis bestmove
-function sfSearch(fen, depth, skill, multipv) {
+// maxMs: optionale Zeitgrenze — die Suche endet bei Tiefe ODER Zeit, je nachdem was zuerst kommt
+var SKILL_FULL_STRENGTH = 20;
+function sfSearch(fen, depth, skill, multipv, maxMs) {
   var mp = multipv == null || multipv < 1 ? 1 : Math.min(5, multipv | 0);
   sfQueue = sfQueue.then(function() {
     return new Promise(function(resolve) {
@@ -715,10 +802,12 @@ function sfSearch(fen, depth, skill, multipv) {
       pendingResolve = resolve;
       pendingLines = [];
       sf.postMessage('ucinewgame');
-      if (skill !== null) sf.postMessage('setoption name Skill Level value ' + skill);
+      // Immer setzen: sonst bleibt Tobolds Handicap für die nächste Analyse aktiv
+      // und „Bester Zug“ wäre ein absichtlich abgeschwächter Zug.
+      sf.postMessage('setoption name Skill Level value ' + (skill == null ? SKILL_FULL_STRENGTH : skill));
       sf.postMessage('setoption name MultiPV value ' + mp);
       sf.postMessage('position fen ' + fen);
-      sf.postMessage('go depth ' + depth);
+      sf.postMessage('go depth ' + depth + (maxMs ? ' movetime ' + maxMs : ''));
     });
   }).catch(function() {
     // keep queue alive even after errors
@@ -769,8 +858,8 @@ function toWhiteCP(cp, fen) {
 var EVAL_FULL_MULTIPV = 3;
 
 // Full eval: returns {cp (white-perspective), bestmove, bestSAN, pvSAN, variations}
-function evalFull(fen, depth) {
-  return sfSearch(fen, depth, null, EVAL_FULL_MULTIPV).then(function(res) {
+function evalFull(fen, depth, maxMs) {
+  return sfSearch(fen, depth, null, EVAL_FULL_MULTIPV, maxMs).then(function(res) {
     if (!res) return null;
     var cpRaw = parseCPsideToMove(res.lines);
     if (cpRaw === null) return null;
@@ -795,8 +884,8 @@ function evalFull(fen, depth) {
   });
 }
 
-function evalPosition(fen, depth) {
-  return sfSearch(fen, depth, null).then(function(res) {
+function evalPosition(fen, depth, maxMs) {
+  return sfSearch(fen, depth, null, 1, maxMs).then(function(res) {
     if (!res) return null;
     var cp = parseCPsideToMove(res.lines);
     if (cp === null) return null;
@@ -1096,7 +1185,7 @@ function stopBoardShuffleAnim() {
 }
 
 function generatePosition() {
-  if (!sfReady || generating) return;
+  if (!sfReady || generating || trainerActive()) return;
   generating = true;
   var mc = document.getElementById('move-card');
   if (mc) mc.classList.add('hidden-for-search');
@@ -1125,7 +1214,19 @@ function generatePosition() {
   tryNextPosition(0);
 }
 
+function abortPositionSearchForTrainer() {
+  if (!trainerActive()) return false;
+  stopBoardShuffleAnim();
+  var btn = document.getElementById('gen-btn');
+  btn.disabled = false;
+  btn.textContent = '🎲 Neue Stellung generieren';
+  syncMateCardButtons();
+  generating = false;
+  return true;
+}
+
 function tryNextPosition(attempt) {
+  if (abortPositionSearchForTrainer()) return;
   if (attempt >= MAX_POSITION_ATTEMPTS) {
     stopBoardShuffleAnim();
     var mcFail = document.getElementById('move-card');
@@ -1154,6 +1255,7 @@ function tryNextPosition(attempt) {
     return;
   }
   evalPosition(fen, GENERATOR_STOCKFISH_DEPTH).then(function(cp) {
+    if (abortPositionSearchForTrainer()) return;
     var ok;
     if (gameMode === 'rook' && rookVariant === 'krk') ok = cpMatchesKrK(cp, difficulty);
     else {
@@ -1337,9 +1439,10 @@ function copyChallengeLink() {
     return;
   }
   var startFen = hist[0].fen;
-  var base = (window.location.origin && window.location.origin !== 'null')
+  // Die iOS-App lädt die Seite über app:// und setzt deshalb die öffentliche Web-Adresse.
+  var base = window.ENDSPIELGOTT_SHARE_BASE || ((window.location.origin && window.location.origin !== 'null')
     ? (window.location.origin + window.location.pathname)
-    : (window.location.href.split('?')[0]);
+    : (window.location.href.split('?')[0]));
   var p = new URLSearchParams();
   p.set('fen', startFen);
   p.set('mode', gameMode);
@@ -1606,6 +1709,8 @@ function syncMateCardButtons() {
   }
   var hero = document.getElementById('hero-play-btn');
   if (g && hero) hero.disabled = g.disabled;
+  var heroFull = document.getElementById('hero-full-btn');
+  if (g && heroFull) heroFull.disabled = g.disabled;
   var s = document.getElementById('share-challenge-btn');
   var sc = document.getElementById('share-challenge-btn-card');
   if (s && sc) {
@@ -1663,7 +1768,7 @@ function startGame(fen, initialCp) {
 var STANDARD_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 function startFullGame() {
-  if (!sfReady || generating) return;
+  if (!sfReady || generating || trainerActive()) return;
   generating = true;
   bumpPlayGen();
   var fen = STANDARD_START_FEN;
@@ -1673,7 +1778,7 @@ function startFullGame() {
     btn.textContent = '⏳ Vollpartie lädt…';
   }
   syncMateCardButtons();
-  evalPosition(fen, GENERATOR_STOCKFISH_DEPTH).then(function(cp) {
+  evalPosition(fen, GENERATOR_STOCKFISH_DEPTH, 1000).then(function(cp) {
     stopBoardShuffleAnim();
     startGame(fen, cp != null ? cp : 0);
     if (btn) {
@@ -1693,7 +1798,10 @@ function startFullGame() {
 }
 
 // ── BOARD RENDER ──────────────────────────────────────
-function rc2sq(r, c) { return 'abcdefgh'[c] + (8 - r); }
+/** true = Brett aus Sicht von Schwarz (Eröffnungstrainer, wenn du Schwarz führst). */
+var boardFlipped = false;
+function trainerActive() { return typeof OpeningTrainer !== 'undefined' && OpeningTrainer.isActive(); }
+function rc2sq(r, c) { return boardFlipped ? 'abcdefgh'[7 - c] + (r + 1) : 'abcdefgh'[c] + (8 - r); }
 function getEl(sq) { return document.querySelector('[data-sq="' + sq + '"]'); }
 
 // previewChess: wenn gesetzt, nur Vorschau (z. B. beim Mischen) — sonst globales game
@@ -1736,10 +1844,12 @@ function renderBoard(previewChess) {
       mEl.appendChild(dot);
     }
   }
+  if (!isPreview && trainerActive()) OpeningTrainer.decorate();
 }
 
 // ── CLICK ─────────────────────────────────────────────
 function handleClick(sq) {
+  if (trainerActive()) { OpeningTrainer.handleClick(sq); return; }
   if (!game || game.turn() !== 'w' || busy || generating) return;
   var p = game.get(sq);
   if (sel) {
@@ -1815,21 +1925,23 @@ function afterMove(fenBefore, move) {
   // - Bestzug (SAN/UCI, PV) kommt aus evalFull(fenBefore)
   // - CP-Werte kommen aus evalPosition(fenAfterPlayer) und evalPosition(fenAfterBest)
   var MOVE_ANALYSIS_DEPTH = 16;
+  // Zeitgrenzen je Suche: in Endspielen wird die Tiefe ohnehin schneller erreicht,
+  // in vollen Stellungen (ganze Partie, Handy) würde Tiefe 16 sonst viele Sekunden dauern.
+  var BEST_MOVE_MS = 1200, LEAF_EVAL_MS = 600, DEEP_RECHECK_MS = 1000, TOBOLD_MOVE_MS = 600;
   var fenAfterPlayer = game.fen();
   var evalFullFn = evalFull;
   var evalPosFn = evalPosition;
   var engineMoveFn = sfSearch;
 
   Promise.all([
-    evalFullFn(fenBefore, MOVE_ANALYSIS_DEPTH),       // best move + pv (root)
-    evalPosFn(fenBefore, MOVE_ANALYSIS_DEPTH),   // cp before (optional context)
-    evalPosFn(fenAfterPlayer, MOVE_ANALYSIS_DEPTH) // cp after player (leaf)
+    evalFullFn(fenBefore, MOVE_ANALYSIS_DEPTH, BEST_MOVE_MS),       // best move + pv + cp before (root)
+    evalPosFn(fenAfterPlayer, MOVE_ANALYSIS_DEPTH, LEAF_EVAL_MS) // cp after player (leaf)
   ]).then(function(results) {
       if (abortIfStaleMoveGen(myGen)) return;
 
       var sfBest = results[0];
-      var cpBeforeEval = (results[1] === null || results[1] === undefined) ? 0 : results[1];
-      var cpAfterActual = (results[2] === null || results[2] === undefined) ? 0 : results[2];
+      var cpBeforeEval = (sfBest && sfBest.cp != null) ? sfBest.cp : 0;
+      var cpAfterActual = (results[1] === null || results[1] === undefined) ? 0 : results[1];
 
       var bestUci = sfBest ? sfBest.bestmove : null;
       var bestSAN = sfBest ? sfBest.bestSAN : null;
@@ -1846,7 +1958,7 @@ function afterMove(fenBefore, move) {
           if (abortIfStaleMoveGen(myGen)) return;
           if (game.turn() === 'b' && !checkEnd()) {
             var fenBeforeEngine = game.fen();
-            engineMoveFn(fenBeforeEngine, 14, skillLevel).then(function(oscRes) {
+            engineMoveFn(fenBeforeEngine, 14, skillLevel, 1, TOBOLD_MOVE_MS).then(function(oscRes) {
               if (abortIfStaleMoveGen(myGen)) return;
               if (game.fen() !== fenBeforeEngine) {
                 busy = false;
@@ -1861,7 +1973,7 @@ function afterMove(fenBefore, move) {
                 if (res) {
                   lastMv = { from: from, to: to };
                   hist.push({ fen: game.fen(), z: mvCnt });
-                  evalFullFn(game.fen(), 8).then(function(sfPost) {
+                  evalFullFn(game.fen(), 8, 300).then(function(sfPost) {
                     if (abortIfStaleMoveGen(myGen)) return;
                     if (sfPost) setEval(sfPost.cp);
                     renderBoard();
@@ -1927,7 +2039,7 @@ function afterMove(fenBefore, move) {
           );
           scheduleTobold();
         } else {
-          evalPosFn(fenAfterBest, MOVE_ANALYSIS_DEPTH).then(function(cpBestAfterEval) {
+          evalPosFn(fenAfterBest, MOVE_ANALYSIS_DEPTH, LEAF_EVAL_MS).then(function(cpBestAfterEval) {
             if (abortIfStaleMoveGen(myGen)) return;
             if (cpBestAfterEval === null || cpBestAfterEval === undefined) cpBestAfterEval = cpAfterActual;
             function finishLeafCompare(cpBestFinal) {
@@ -1948,7 +2060,7 @@ function afterMove(fenBefore, move) {
             );
             if (leafLooksWrong) {
               var deepD = Math.min(40, Math.max(MOVE_ANALYSIS_DEPTH + 14, 28));
-              evalPosFn(fenAfterBest, deepD).then(function(cpDeep) {
+              evalPosFn(fenAfterBest, deepD, DEEP_RECHECK_MS).then(function(cpDeep) {
                 if (abortIfStaleMoveGen(myGen)) return;
                 var merged = cpBestAfterEval;
                 if (cpDeep != null && cpDeep !== undefined && cpDeep > merged) merged = cpDeep;
@@ -2140,7 +2252,8 @@ function normalizeExplainResponse(raw) {
       } catch (e2) {}
     }
   }
-  return s;
+  // Der Text wird als reiner Text angezeigt → Markdown-Fettdruck entfernen.
+  return s.replace(/\*\*([^*\n]+)\*\*/g, '$1');
 }
 
 function loadExplanation() {
@@ -2301,7 +2414,7 @@ function askClaudeForFeedback(
   var situationTitle = '';
   try {
     var gSit = new Chess(fen);
-    if (typeof EndspielgottCatalog !== 'undefined' && EndspielgottCatalog.detectSituationFromGame) {
+    if (isEndgamePosition(fen) && typeof EndspielgottCatalog !== 'undefined' && EndspielgottCatalog.detectSituationFromGame) {
       var sit0 = EndspielgottCatalog.detectSituationFromGame(gSit);
       if (sit0 && sit0.title) situationTitle = sit0.title;
     }
@@ -2456,7 +2569,15 @@ function getPieceCounts() {
   if (!game) return null;
   return EndspielgottCatalog.getPieceCountsFromGame(game);
 }
+/** Mehr als vier Figuren (ohne Könige und Bauern) = Eröffnung/Mittelspiel einer ganzen Partie, kein Endspiel. */
+var ENDGAME_MAX_PIECES = 4;
+function isEndgamePosition(fen) {
+  if (!fen && !game) return false;
+  var board = (fen || game.fen()).split(' ')[0];
+  return board.replace(/[^qrbnQRBN]/g, '').length <= ENDGAME_MAX_PIECES;
+}
 function detectSituation() {
+  if (!isEndgamePosition()) return null;
   return EndspielgottCatalog.detectSituationFromGame(game);
 }
 
@@ -2624,5 +2745,7 @@ updateStreakUI();
 syncChallengeSettingsFromUrl();
 initStockfish();
 </script>
+<script src="openings-trainer.js"></script>
+<script>OpeningTrainer.renderHome();</script>
 </body>
 </html>

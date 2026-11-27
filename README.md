@@ -64,3 +64,25 @@ Danach laufen die Erklaerungen ueber `api/explain.js` serverseitig, statt den Ke
   - Start/Retry/Next/Share
   - Session Save/Restore
   - Explain-Button (optional Deep Coach)
+
+## iOS-App
+
+Die App in `ios/` ist eine native Huelle (SwiftUI + WKWebView). Die Web-Dateien aus dem
+Projektordner werden beim Build ins App-Bundle kopiert und ueber `app://endspielgott/`
+ausgeliefert; Stockfish laeuft damit lokal auf dem Geraet. Nur `/api/explain` wird an
+`https://endspielgott.vercel.app` weitergereicht (siehe `AppConfig` in
+`ios/Endspielgott/GameWebView.swift`).
+
+```bash
+cd ios && xcodegen generate && open Endspielgott.xcodeproj
+```
+
+Das Xcode-Projekt wird aus `ios/project.yml` erzeugt und ist nicht eingecheckt.
+
+## Eroeffnungstrainer
+
+- `openings-catalog.js`: Eroeffnungen, Linien (eine Linie = eine Antwort des Gegners) und die Idee zu jedem eigenen Zug.
+- `openings-trainer.js`: Ablauf Lernen -> Abfrage -> Wiederholung in wachsenden Abstaenden, XP und Tagesziel.
+  Fortschritt liegt in `localStorage` (`endspielgott.openings.v1`).
+- Nach jeder Aenderung am Katalog: `node tests/openings-check.js` (alle Zuege legal, jeder eigene Zug erklaert).
+
