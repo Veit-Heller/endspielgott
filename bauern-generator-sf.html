@@ -19,6 +19,7 @@
 <script src="stockfish-multipv-claude.js"></script>
 <script src="explain-prompt.js"></script>
 <script src="openings-catalog.js"></script>
+<script src="fx.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap');
@@ -366,6 +367,24 @@ input[type=range]{flex:1;accent-color:#8B5E3C;}
 #board.ot-shake{animation:ot-shake .32s ease;}
 body.opening-mode .opening-trainer{display:flex;}
 body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.opening-mode #evalrow,body.opening-mode #move-card,body.opening-mode #situation-panel,body.opening-mode #btnrow{display:none!important;}
+.sq svg{position:relative;z-index:1;}
+.sq.fx-moving{z-index:5;}
+.sq.fx-check::before{content:'';position:absolute;inset:0;background:radial-gradient(circle,rgba(255,50,50,.95) 0%,rgba(255,50,50,.6) 45%,rgba(255,50,50,0) 76%);animation:fx-pulse .9s ease-in-out infinite;pointer-events:none;}
+@keyframes fx-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.fx-ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0;animation:fx-ghost .4s ease-out forwards;}
+@keyframes fx-ghost{to{transform:scale(.25) rotate(30deg);opacity:0}}
+.fx-burst{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:3px solid #F0C040;pointer-events:none;z-index:7;animation:fx-burst .5s ease-out forwards;}
+@keyframes fx-burst{to{transform:scale(5.5);opacity:0}}
+#fx-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5000;}
+.fx-toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--app-text);flex:1;cursor:pointer;}
+.fx-toggle input{width:20px;height:20px;accent-color:#F0C040;}
+.ot-opp{margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);border-left:3px solid #B58863;}
+.ot-opp-lbl{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--app-muted);display:block;margin-bottom:2px;}
+.ot-opp b{color:var(--app-text);font-weight:900;}
+.ot-combo{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(240,192,64,.18);color:#F0C040;font-weight:900;font-size:12px;animation:fx-pop .3s ease-out;}
+@keyframes fx-pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+.ot-xp{display:inline-block;animation:fx-pop .45s ease-out;}
+@media (prefers-reduced-motion: reduce){.fx-ghost,.fx-burst,.ot-combo,.ot-xp,.sq.fx-check::before{animation:none}}
 </style>
 </head>
 <body>
@@ -600,6 +619,10 @@ body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.open
         <input type="range" min="0" max="20" value="4" id="sksl" oninput="updSkill(this.value)">
         <span class="ctval" id="skval">Skill 4</span>
       </div>
+      <div class="ctrow">
+        <label class="fx-toggle"><input type="checkbox" id="fx-sound" onchange="Fx.setSound(this.checked)"> Töne</label>
+        <label class="fx-toggle"><input type="checkbox" id="fx-haptics" onchange="Fx.setHaptics(this.checked)"> Vibration</label>
+      </div>
     </div>
   </div>
 </div>
@@ -613,7 +636,7 @@ function PC(w) {
 }
 function svgWrap(inner, flip) {
   var g = flip ? '<g transform="scale(1,-1) translate(0,-48)">' + inner + '</g>' : inner;
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="40" height="40">' + g + '</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="44" height="44">' + g + '</svg>';
 }
 function drawPawn(w, flip) {
   var c = PC(w);
@@ -633,107 +656,111 @@ function drawPawn(w, flip) {
     '<ellipse cx="30" cy="21" rx="2.5" ry="1.5" fill="' + c.blush + '" opacity="0.6"/>'
   , flip);
 }
+/** Gemeinsame Bausteine der Figuren: Sockel, Augenpaar, Lächeln. */
+function pcBase(c, x1, x2) {
+  return '<path d="M' + x1 + ' 44 Q' + (x1 - 1) + ' 39.5 ' + (x1 + 4) + ' 39 L' + (x2 - 4) + ' 39 Q' + (x2 + 1) + ' 39.5 ' + x2 + ' 44Z" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>';
+}
+function pcEye(c, w, x, y, r) {
+  return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + r + '" ry="' + (r * 1.15) + '" fill="' + c.eye + '"/>' +
+    '<circle cx="' + x + '" cy="' + (y + r * 0.2) + '" r="' + (r * 0.62) + '" fill="' + (w ? '#2C1A0E' : '#4a4a4a') + '"/>' +
+    '<circle cx="' + (x + r * 0.3) + '" cy="' + (y - r * 0.25) + '" r="' + (r * 0.28) + '" fill="' + c.shine + '"/>';
+}
+function pcSmile(c, x, y, wd) {
+  return '<path d="M' + (x - wd) + ' ' + y + ' Q' + x + ' ' + (y + wd * 0.9) + ' ' + (x + wd) + ' ' + y + '" fill="none" stroke="' + c.eye + '" stroke-width="1.2" stroke-linecap="round"/>';
+}
+// König: hohe, zweigeteilte Krone mit großem Kreuz.
 function drawKing(w, flip) {
   var c = PC(w);
   return svgWrap(
-    '<path d="M9 43 Q8 39 12 38 L36 38 Q40 39 39 43Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<path d="M13 38 Q11 32 11 24 Q17 28 24 28 Q31 28 37 24 Q37 32 35 38Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<path d="M11 24 Q10 17 13 13 Q17 10 24 10 Q31 10 35 13 Q38 17 37 24 Q31 28 24 28 Q17 28 11 24Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<circle cx="24" cy="8.5" r="7.5" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<ellipse cx="20.5" cy="7.5" rx="2.5" ry="2.8" fill="' + c.eye + '"/>' +
-    '<ellipse cx="27.5" cy="7.5" rx="2.5" ry="2.8" fill="' + c.eye + '"/>' +
-    '<ellipse cx="20.5" cy="8" rx="1.7" ry="2" fill="' + (w ? '#2C1A0E' : '#ddd') + '"/>' +
-    '<ellipse cx="27.5" cy="8" rx="1.7" ry="2" fill="' + (w ? '#2C1A0E' : '#ddd') + '"/>' +
-    '<circle cx="21.3" cy="7.2" r="0.7" fill="' + c.shine + '"/>' +
-    '<circle cx="28.3" cy="7.2" r="0.7" fill="' + c.shine + '"/>' +
-    '<path d="M18 5.2 Q20.5 3.8 23 5" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.8" stroke-linecap="round"/>' +
-    '<path d="M25 5 Q27.5 3.8 30 5.2" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.8" stroke-linecap="round"/>' +
-    '<path d="M21 11.5 Q24 10.5 27 11.5" fill="none" stroke="' + c.eye + '" stroke-width="1.3" stroke-linecap="round"/>' +
-    '<path d="M20 13 Q24 15 28 13" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1" stroke-linecap="round"/>' +
-    '<path d="M15.5 4 L15.5 8.5 L18.5 6.5 L21 9 L24 4.5 L27 9 L29.5 6.5 L32.5 8.5 L32.5 4Z" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1.3"/>' +
-    '<rect x="23" y="0.5" width="2" height="5" rx="1" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="0.8"/>' +
-    '<rect x="21" y="2" width="6" height="2" rx="1" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="0.8"/>' +
-    '<circle cx="24" cy="5" r="2" fill="#FF3B5C" stroke="' + c.goldD + '" stroke-width="0.7"/>'
+    pcBase(c, 10, 38) +
+    '<rect x="22.3" y="1" width="3.4" height="12" rx="1.2" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1"/>' +
+    '<rect x="18.5" y="4" width="11" height="3.4" rx="1.2" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1"/>' +
+    '<path d="M13 33 Q7 23 11.5 16.5 Q16 11 24 14.5 Q32 11 36.5 16.5 Q41 23 35 33Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M24 14.5 L24 19" stroke="' + c.ol + '" stroke-width="1.3" stroke-linecap="round"/>' +
+    pcEye(c, w, 19.5, 23.5, 2.5) + pcEye(c, w, 28.5, 23.5, 2.5) +
+    '<path d="M17 20 L22 20.8" stroke="' + c.ol + '" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<path d="M31 20 L26 20.8" stroke="' + c.ol + '" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<path d="M19.5 28.6 Q22 30.6 24 28.8 Q26 30.6 28.5 28.6" fill="none" stroke="' + c.eye + '" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<rect x="11.5" y="32.5" width="25" height="5.5" rx="2" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1.2"/>' +
+    '<circle cx="24" cy="35.2" r="1.5" fill="#FF3B5C" stroke="' + c.goldD + '" stroke-width="0.6"/>'
   , flip);
 }
+// Dame: breite Zackenkrone mit fünf Kugeln.
 function drawQueen(w, flip) {
   var c = PC(w);
+  var tips = [[7.5, 12.5], [15.5, 7.5], [24, 5.5], [32.5, 7.5], [40.5, 12.5]];
+  var balls = '';
+  for (var i = 0; i < tips.length; i++) {
+    balls += '<circle cx="' + tips[i][0] + '" cy="' + tips[i][1] + '" r="2.6" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1"/>';
+  }
   return svgWrap(
-    '<path d="M9 43 Q8 39 12 38 L36 38 Q40 39 39 43Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<path d="M13 38 Q11 32 11 24 Q17 28 24 28 Q31 28 37 24 Q37 32 35 38Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<path d="M11 24 Q10 17 13 13 Q17 10 24 10 Q31 10 35 13 Q38 17 37 24 Q31 28 24 28 Q17 28 11 24Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<circle cx="24" cy="8" r="7.5" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<ellipse cx="20.5" cy="7" rx="2.5" ry="3" fill="' + c.eye + '"/>' +
-    '<ellipse cx="27.5" cy="7" rx="2.5" ry="3" fill="' + c.eye + '"/>' +
-    '<ellipse cx="20.5" cy="7.5" rx="1.6" ry="2" fill="' + (w ? '#2C1A0E' : '#ddd') + '"/>' +
-    '<ellipse cx="27.5" cy="7.5" rx="1.6" ry="2" fill="' + (w ? '#2C1A0E' : '#ddd') + '"/>' +
-    '<circle cx="21.3" cy="6.6" r="0.7" fill="' + c.shine + '"/>' +
-    '<circle cx="28.3" cy="6.6" r="0.7" fill="' + c.shine + '"/>' +
-    '<path d="M21 10.5 Q24 13 27 10.5" fill="none" stroke="' + c.eye + '" stroke-width="1.3" stroke-linecap="round"/>' +
-    '<ellipse cx="18" cy="10" rx="2.5" ry="1.5" fill="' + c.blush + '" opacity="0.6"/>' +
-    '<ellipse cx="30" cy="10" rx="2.5" ry="1.5" fill="' + c.blush + '" opacity="0.6"/>' +
-    '<path d="M16 3 L16 8 L18.5 6 L21 9 L24 5 L27 9 L29.5 6 L32 8 L32 3Z" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1.2"/>' +
-    '<circle cx="24" cy="4" r="1.8" fill="#B22222" stroke="' + c.goldD + '" stroke-width="0.6"/>' +
-    '<circle cx="17.5" cy="5" r="1.2" fill="#C89020" stroke="' + c.goldD + '" stroke-width="0.6"/>' +
-    '<circle cx="30.5" cy="5" r="1.2" fill="#EED9A0" stroke="' + c.goldD + '" stroke-width="0.6"/>'
+    pcBase(c, 10, 38) +
+    '<path d="M12.5 33 L7.5 13 L14.5 22.5 L15.5 8 L20.5 21.5 L24 6 L27.5 21.5 L32.5 8 L33.5 22.5 L40.5 13 L35.5 33Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    balls +
+    pcEye(c, w, 20, 26.5, 2.3) + pcEye(c, w, 28, 26.5, 2.3) +
+    '<path d="M17 23.6 L18.6 24.4 M31 23.6 L29.4 24.4" stroke="' + c.ol + '" stroke-width="1.1" stroke-linecap="round"/>' +
+    pcSmile(c, 24, 30, 2.2) +
+    '<ellipse cx="16.3" cy="29.6" rx="1.8" ry="1.1" fill="' + c.blush + '" opacity="0.7"/>' +
+    '<ellipse cx="31.7" cy="29.6" rx="1.8" ry="1.1" fill="' + c.blush + '" opacity="0.7"/>' +
+    '<rect x="11.5" y="32.5" width="25" height="5.5" rx="2" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
+    '<circle cx="18" cy="35.2" r="1.2" fill="' + c.gold + '"/><circle cx="24" cy="35.2" r="1.2" fill="#FF3B5C"/><circle cx="30" cy="35.2" r="1.2" fill="' + c.gold + '"/>'
   , flip);
 }
+// Turm: Burgturm mit drei Zinnen.
 function drawRook(w, flip) {
   var c = PC(w);
   return svgWrap(
-    '<path d="M10 43 Q9 39 13 38 L35 38 Q39 39 38 43Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<rect x="11" y="18" width="26" height="20" rx="2" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="9" y="34" width="30" height="6" rx="2" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="11" y="14" width="26" height="6" rx="2" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="9"  y="8" width="7" height="10" rx="2" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="20" y="8" width="8" height="10" rx="2" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="32" y="8" width="7" height="10" rx="2" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<rect x="17" y="24" width="14" height="8" rx="2" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1" opacity="0.7"/>'
+    pcBase(c, 10, 38) +
+    '<path d="M14.5 39 L16 20 L32 20 L33.5 39Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M10.5 20.5 L10.5 8 L16.5 8 L16.5 12.5 L21 12.5 L21 8 L27 8 L27 12.5 L31.5 12.5 L31.5 8 L37.5 8 L37.5 20.5Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M11 17.2 L37 17.2" stroke="' + c.ol + '" stroke-width="1.2" opacity="0.55"/>' +
+    pcEye(c, w, 20.3, 26.5, 2.3) + pcEye(c, w, 27.7, 26.5, 2.3) +
+    pcSmile(c, 24, 30.6, 2.4) +
+    '<path d="M15 35.2 L33 35.2" stroke="' + c.ol + '" stroke-width="1.1" opacity="0.5"/>'
   , flip);
 }
+// Läufer: spitze Bischofsmütze mit Kerbe und Kugel.
 function drawBishop(w, flip) {
   var c = PC(w);
   return svgWrap(
-    '<path d="M11 43 Q10 39 14 38 L34 38 Q38 39 37 43Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<path d="M15 38 Q13 33 14 28 Q18 30 24 30 Q30 30 34 28 Q35 33 33 38Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<path d="M18 28 Q16 22 19 17 Q21 14 24 13 Q27 14 29 17 Q32 22 30 28 Q27 29.5 24 29.5 Q21 29.5 18 28Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<ellipse cx="24" cy="10" rx="6.3" ry="7.2" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5"/>' +
-    '<path d="M20.5 8 L27.5 12" stroke="' + c.ol + '" stroke-width="1.6" stroke-linecap="round"/>' +
-    '<circle cx="21.3" cy="8.1" r="1.6" fill="' + c.eye + '"/>' +
-    '<circle cx="26.7" cy="11.9" r="1.6" fill="' + c.eye + '"/>' +
-    '<circle cx="21.7" cy="7.8" r="0.55" fill="' + c.shine + '"/>' +
-    '<circle cx="27.1" cy="11.6" r="0.55" fill="' + c.shine + '"/>' +
-    '<path d="M21 14.8 Q24 16.5 27 14.8" fill="none" stroke="' + c.eye + '" stroke-width="1.2" stroke-linecap="round"/>' +
-    '<circle cx="24" cy="3.8" r="2.1" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="0.9"/>'
+    pcBase(c, 11, 37) +
+    '<path d="M16 39 Q18.5 34 20 30.5 L28 30.5 Q29.5 34 32 39Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M24 6.5 Q34 16 33 23.5 Q32 30 24 30 Q16 30 15 23.5 Q14 16 24 6.5Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M29.5 10.5 L23.8 17.5" stroke="' + c.ol + '" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<circle cx="24" cy="4.6" r="2.9" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1"/>' +
+    pcEye(c, w, 20.4, 22, 2.2) + pcEye(c, w, 27.6, 22, 2.2) +
+    pcSmile(c, 24, 25.8, 2.2) +
+    '<rect x="15" y="29" width="18" height="4" rx="2" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="1.1"/>'
   , flip);
 }
+// Springer: Pferdekopf im Profil mit Ohren, Mähne und Schnauze.
 function drawKnight(w, flip) {
   var c = PC(w);
   return svgWrap(
-    '<path d="M11 43 Q10 39 14 38 L34 38 Q38 39 37 43Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<path d="M16 38 Q13 31 16 24 Q18 19 24 15 Q29 12 31.5 8.5 Q32.8 6.5 33 4.8 Q28 5.2 24.7 7.7 Q21.2 10.4 20 13.5 Q18.4 12.4 16.6 12.9 Q15.1 13.3 14.4 14.9 Q14 15.8 14 16.9 Q14 18.9 15.4 20.3 Q17 22 19.8 22.1 Q17.4 24.5 17.2 27.5 Q17.1 30.4 19.2 33.2 Q21.3 35.9 25 38Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
-    '<path d="M18.4 17.7 Q19.8 17.1 21.2 17.8" fill="none" stroke="' + c.eye + '" stroke-width="1.2" stroke-linecap="round"/>' +
-    '<ellipse cx="23.2" cy="11.7" rx="2.1" ry="2.5" fill="' + c.eye + '"/>' +
-    '<ellipse cx="23.2" cy="12.2" rx="1.2" ry="1.5" fill="' + (w ? '#2C1A0E' : '#ddd') + '"/>' +
-    '<circle cx="23.7" cy="11.4" r="0.45" fill="' + c.shine + '"/>' +
-    '<path d="M20.5 26.8 Q24.5 25.8 28.4 28.8" fill="none" stroke="' + c.mid + '" stroke-width="1.4" stroke-linecap="round"/>' +
-    '<path d="M20.5 31.2 Q24.2 30.6 27.6 33" fill="none" stroke="' + c.mid + '" stroke-width="1.3" stroke-linecap="round"/>' +
-    '<circle cx="32.8" cy="5.1" r="1.5" fill="' + c.gold + '" stroke="' + c.goldD + '" stroke-width="0.8"/>'
+    pcBase(c, 11, 38) +
+    '<path d="M15.5 39 Q16 32 21.5 27 Q18 29.5 14.5 30.8 Q10.5 32 8.2 29 Q6.6 26.3 8.8 23.2 L15.8 14 Q18.5 10.2 22.5 8.6 L23 2.8 L27.2 7.4 Q34.5 10 36.5 20 Q38.5 30 35.5 39Z" fill="' + c.body + '" stroke="' + c.ol + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+    '<path d="M27.2 7.4 Q34.5 10 36.5 20 Q37.7 26 37 32 L33 28.5 L34.3 24.5 L30.6 22.5 L32.3 18.4 L28.6 16.6 L30 12.6 L26.4 11.4Z" fill="' + c.mid + '" stroke="' + c.ol + '" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="M23 2.8 L23.4 8.4 L26 7.9Z" fill="' + c.blush + '" opacity="0.8"/>' +
+    pcEye(c, w, 19.6, 16.4, 2.7) +
+    '<ellipse cx="10.6" cy="26" rx="1.1" ry="1.4" fill="' + c.ol + '" opacity="0.75"/>' +
+    '<path d="M10.5 29.6 Q13 30 15 28.4" fill="none" stroke="' + c.ol + '" stroke-width="1.2" stroke-linecap="round" opacity="0.8"/>' +
+    '<path d="M21.5 27 Q23.5 25.2 24.6 22.6" fill="none" stroke="' + c.ol + '" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>'
   , flip);
 }
+// Alle Figuren stehen aufrecht, egal von welcher Seite man aufs Brett schaut.
 var PSVG = {
-  wP: function() { return drawPawn(true, boardFlipped); },
-  bP: function() { return drawPawn(false, !boardFlipped); },
-  wK: function() { return drawKing(true, boardFlipped); },
-  bK: function() { return drawKing(false, !boardFlipped); },
-  wQ: function() { return drawQueen(true, boardFlipped); },
-  bQ: function() { return drawQueen(false, !boardFlipped); },
-  wR: function() { return drawRook(true, boardFlipped); },
-  bR: function() { return drawRook(false, !boardFlipped); },
-  wB: function() { return drawBishop(true, boardFlipped); },
-  bB: function() { return drawBishop(false, !boardFlipped); },
-  wN: function() { return drawKnight(true, boardFlipped); },
-  bN: function() { return drawKnight(false, !boardFlipped); }
+  wP: function() { return drawPawn(true, false); },
+  bP: function() { return drawPawn(false, false); },
+  wK: function() { return drawKing(true, false); },
+  bK: function() { return drawKing(false, false); },
+  wQ: function() { return drawQueen(true, false); },
+  bQ: function() { return drawQueen(false, false); },
+  wR: function() { return drawRook(true, false); },
+  bR: function() { return drawRook(false, false); },
+  wB: function() { return drawBishop(true, false); },
+  bB: function() { return drawBishop(false, false); },
+  wN: function() { return drawKnight(true, false); },
+  bN: function() { return drawKnight(false, false); }
 };
 
 // ── STOCKFISH ─────────────────────────────────────────
@@ -1845,6 +1872,7 @@ function renderBoard(previewChess) {
     }
   }
   if (!isPreview && trainerActive()) OpeningTrainer.decorate();
+  if (!isPreview) Fx.afterRender(game);
 }
 
 // ── CLICK ─────────────────────────────────────────────
@@ -1862,6 +1890,7 @@ function handleClick(sq) {
       if (mv.flags && mv.flags.indexOf('p') >= 0) mo.promotion = 'q';
       var res = game.move(mo);
       if (res) {
+        Fx.move(res);
         lastMv = { from: sel, to: sq };
         sel = null;
         mvCnt++;
@@ -1873,10 +1902,10 @@ function handleClick(sq) {
       }
       return;
     }
-    if (p && p.color === 'w') { sel = sq; renderBoard(); return; }
+    if (p && p.color === 'w') { sel = sq; Fx.play('select'); renderBoard(); return; }
     sel = null; renderBoard(); return;
   }
-  if (p && p.color === 'w') { sel = sq; renderBoard(); }
+  if (p && p.color === 'w') { sel = sq; Fx.play('select'); renderBoard(); }
 }
 
 function updatePlayPbarZug() {
@@ -1976,6 +2005,7 @@ function afterMove(fenBefore, move) {
                   evalFullFn(game.fen(), 8, 300).then(function(sfPost) {
                     if (abortIfStaleMoveGen(myGen)) return;
                     if (sfPost) setEval(sfPost.cp);
+                    Fx.move(res);
                     renderBoard();
                     updateSituation();
                     checkEnd();
@@ -2517,12 +2547,14 @@ function checkEnd() {
     setEvalOutcome(ww ? 'white-win' : 'black-win');
     setEval(ww ? 9101 : -9101);
     setGameStatus(ww ? '🎉 Schachmatt! Gewonnen!' : '❌ Niederlage — neue Stellung!', ww ? 'win' : 'lose');
+    Fx.end(ww ? 'win' : 'lose', game.fen());
     return true;
   }
   if (game.in_stalemate() || game.in_draw()) {
     setEvalOutcome('draw');
     setEval(0);
     setGameStatus('½ Remis — Patt oder Dauerschach!', 'draw');
+    Fx.end('draw', game.fen());
     return true;
   }
   var pos = game.fen().split(' ')[0];
@@ -2746,6 +2778,8 @@ syncChallengeSettingsFromUrl();
 initStockfish();
 </script>
 <script src="openings-trainer.js"></script>
-<script>OpeningTrainer.renderHome();</script>
+<script>OpeningTrainer.renderHome();
+document.getElementById('fx-sound').checked = Fx.isSoundOn();
+document.getElementById('fx-haptics').checked = Fx.isHapticsOn();</script>
 </body>
 </html>

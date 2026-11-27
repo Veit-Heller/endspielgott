@@ -24,7 +24,7 @@
     active: false,
     line: null, opening: null, phase: 'learn', hideLine: false,
     ply: 0, mistakes: 0, moveMistakes: 0, locked: false, done: false,
-    hint: null, feedback: '', saved: null, sheetOpening: null, timer: null
+    hint: null, feedback: '', oppNote: '', combo: 0, saved: null, sheetOpening: null, timer: null
   };
 
   // ── Speicher ──────────────────────────────────────────
@@ -218,7 +218,7 @@
     T.active = true;
     T.line = line; T.opening = openingOf(line); T.phase = phase; T.hideLine = !!hideLine;
     T.ply = 0; T.mistakes = 0; T.moveMistakes = 0; T.locked = false; T.done = false;
-    T.hint = null; T.feedback = '';
+    T.hint = null; T.feedback = ''; T.oppNote = ''; T.combo = 0;
     game = new Chess();
     sel = null; lastMv = null; busy = false;
     boardFlipped = line.side === 'b';
@@ -244,7 +244,12 @@
     T.timer = setTimeout(function () {
       if (!T.active) return;
       var res = game.move(T.line.moves[T.ply]);
-      if (res) lastMv = { from: res.from, to: res.to };
+      if (res) {
+        lastMv = { from: res.from, to: res.to };
+        Fx.move(res);
+        var why = ideaFor(T.ply);
+        T.oppNote = '<span class="ot-opp-lbl">Der Gegner spielt</span><b>' + deSan(res.san) + '</b>' + (why ? ' — ' + esc(why) : '');
+      }
       T.ply++;
       step();
     }, OPPONENT_DELAY_MS);
@@ -267,20 +272,30 @@
       renderBoard();
       return;
     }
-    if (p && p.color === mine) { sel = sq; renderBoard(); }
+    if (p && p.color === mine) { sel = sq; Fx.play('select'); renderBoard(); }
   }
 
   function playCorrect(exp) {
     var res = game.move(T.line.moves[T.ply]);
     lastMv = { from: res.from, to: res.to };
-    var idea = ideaFor(T.ply);
-    T.feedback = '<span class="ot-ok">✓ ' + deSan(res.san) + '</span>' + (idea ? ' — ' + esc(idea) : '');
+    Fx.move(res);
+    var idea = ideaFor(T.ply), comboBadge = '';
+    // Serie: nur Züge, die in der Abfrage ohne Fehler und ohne Tipp gefunden wurden.
+    if (T.phase === 'quiz' && T.moveMistakes === 0) {
+      T.combo++;
+      Fx.correct(T.combo);
+      if (T.combo >= 3) comboBadge = '<span class="ot-combo">🔥 ' + T.combo + ' in Folge</span>';
+    } else {
+      T.combo = 0;
+    }
+    T.feedback = '<span class="ot-ok">✓ ' + deSan(res.san) + '</span>' + comboBadge + (idea ? ' — ' + esc(idea) : '');
     T.ply++;
     step();
   }
 
   function wrongMove() {
-    T.mistakes++; T.moveMistakes++;
+    T.mistakes++; T.moveMistakes++; T.combo = 0;
+    Fx.wrong();
     if (T.phase === 'quiz') {
       T.hint = T.moveMistakes >= 3 ? 'move' : T.moveMistakes === 2 ? 'from' : null;
     }
@@ -293,14 +308,14 @@
 
   function showHint() {
     if (!T.active || T.locked || T.done || T.hint === 'move') return;
-    T.mistakes++; T.moveMistakes++;
+    T.mistakes++; T.moveMistakes++; T.combo = 0;
     T.hint = T.hint === 'from' ? 'move' : 'from';
     renderAll();
   }
 
   function finish() {
     T.done = true; T.locked = true; T.hint = null;
-    var store = load(), st = lineState(store, T.line.key), gained, verdict;
+    var store = load(), st = lineState(store, T.line.key), gained, verdict, endKind = 'done';
     if (T.phase === 'learn') {
       gained = XP_LEARN;
       verdict = 'Linie durchgespielt. Jetzt dasselbe ohne Hilfe — erst dann sitzt sie.';
@@ -310,12 +325,14 @@
         st.level = Math.min(MAX_LEVEL, st.level + 1);
         st.due = addDays(INTERVALS[st.level]);
         gained = XP_QUIZ + (T.mistakes === 0 ? XP_FLAWLESS_BONUS : 0);
+        if (T.mistakes === 0) endKind = 'win';
         verdict = (T.mistakes === 0 ? 'Fehlerfrei!' : 'Bestanden mit einem Fehler.') +
           ' Nächste Wiederholung in ' + INTERVALS[st.level] + (INTERVALS[st.level] === 1 ? ' Tag.' : ' Tagen.');
       } else {
         st.level = Math.max(1, st.level - 1);
         st.due = today();
         gained = XP_FAILED;
+        endKind = 'draw';
         verdict = T.mistakes + ' Fehler — die Linie bleibt heute fällig. Gleich noch einmal?';
       }
       store.lines[T.line.key] = st;
@@ -323,7 +340,8 @@
     addXp(store, gained);
     save(store);
     try { touchStreak(); } catch (e) {}
-    T.feedback = '<span class="ot-ok">+' + gained + ' XP</span> ' + esc(verdict);
+    T.feedback = '<span class="ot-ok ot-xp">+' + gained + ' XP</span> ' + esc(verdict);
+    Fx.end(endKind);
     renderAll();
   }
 
@@ -348,11 +366,12 @@
   function coachText(afterWrong) {
     var parts = [];
     if (T.done) return T.feedback;
-    if (T.feedback) parts.push('<div class="ot-fb">' + T.feedback + '</div>');
     if (T.locked) {
+      if (T.feedback) parts.push('<div class="ot-fb">' + T.feedback + '</div>');
       parts.push('<div class="ot-prompt">Der Gegner zieht …</div>');
       return parts.join('');
     }
+    if (T.oppNote) parts.push('<div class="ot-opp">' + T.oppNote + '</div>');
     var exp = T.line.moves[T.ply], idea = ideaFor(T.ply);
     if (T.phase === 'learn') {
       parts.push('<div class="ot-prompt">Spiele <b>' + deSan(exp) + '</b>' + (idea ? ' — ' + esc(idea) : '') + '</div>');
@@ -447,6 +466,7 @@
       if (bm && bm !== '(none)') {
         var mv = game.move({ from: bm.slice(0, 2), to: bm.slice(2, 4), promotion: bm[4] || 'q' });
         if (mv) {
+          Fx.move(mv);
           lastMv = { from: mv.from, to: mv.to };
           hist.push({ fen: game.fen(), z: mvCnt });
         }

@@ -23,6 +23,10 @@ struct GameWebView: UIViewRepresentable {
             forMainFrameOnly: true
         ))
 
+        config.userContentController.add(context.coordinator, name: "haptic")
+        // Töne werden im Browser erzeugt und sollen ohne Extra-Tipp spielen.
+        config.mediaTypesRequiringUserActionForPlayback = []
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -38,7 +42,19 @@ struct GameWebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     /// Zeigt die alert()/prompt()-Dialoge der Web-App nativ an und öffnet fremde Links in Safari.
-    final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+        /// Haptik für Züge und Rückmeldungen; die Web-App schickt nur den Namen der Stärke.
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "haptic", let style = message.body as? String else { return }
+            switch style {
+            case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case "error": UINotificationFeedbackGenerator().notificationOccurred(.error)
+            case "heavy": UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+
         func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                      initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
