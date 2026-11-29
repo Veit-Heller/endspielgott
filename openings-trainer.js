@@ -7,6 +7,7 @@
  */
 (function (global) {
   var OPENINGS = global.EndspielgottOpenings.OPENINGS;
+  var GUIDES = global.EndspielgottGuides;
   var STORE_KEY = 'endspielgott.openings.v1';
   /** Tage bis zur nächsten Wiederholung je Stufe (Stufe 0 = neu). */
   var INTERVALS = [0, 1, 3, 7, 16, 35];
@@ -146,6 +147,42 @@
       '<div class="op-list">' + rows + '</div>';
   }
 
+  // ── Leitfaden: Ziel, Plan, worauf achten ──────────────
+  var GUIDE_SECTIONS = [
+    ['plan', '🛠 Woran du arbeitest'],
+    ['watch', '👀 Worauf du achten musst'],
+    ['prevent', '🛡 Was der Gegner will — und was du verhinderst'],
+    ['mistakes', '⚠️ Typische Fehler']
+  ];
+  function guideGoalHtml(o) {
+    var g = GUIDES.OPENINGS[o.id];
+    return g ? '<div class="og-goal"><div class="og-h">🎯 Dein Ziel</div><p class="og-p">' + esc(g.goal) + '</p></div>' : '';
+  }
+  function guideSectionsHtml(o) {
+    var g = GUIDES.OPENINGS[o.id];
+    if (!g) return '';
+    return GUIDE_SECTIONS.map(function (sec) {
+      var items = g[sec[0]] || [];
+      if (!items.length) return '';
+      return '<div class="og-sec"><div class="og-h">' + sec[1] + '</div><ul class="og-list">' +
+        items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  function lineGuide(line) { return GUIDES.LINES[line.key] || {}; }
+
+  /** Leitfaden der laufenden Eröffnung während des Trainings nachschlagen. */
+  function openGuide() {
+    if (!T.active) return;
+    var o = T.opening, lg = lineGuide(T.line), showLine = !T.hideLine || T.done;
+    el('opening-sheet-title').textContent = o.icon + ' ' + o.name;
+    el('opening-sheet-body').innerHTML =
+      '<p class="op-blurb">' + esc(o.blurb) + '</p>' + guideGoalHtml(o) +
+      (showLine && lg.goal ? '<div class="og-sec"><div class="og-h">📍 Diese Linie: ' + esc(T.line.name) + '</div><p class="og-p">' + esc(lg.goal) + '</p></div>' : '') +
+      guideSectionsHtml(o);
+    el('opening-sheet-body').scrollTop = 0;
+    setSheet(true);
+  }
+
   // ── Auswahl-Sheet je Eröffnung ────────────────────────
   function openSheet(id) {
     var o = findOpening(id);
@@ -167,10 +204,12 @@
     }).join('');
     el('opening-sheet-title').textContent = o.icon + ' ' + o.name;
     el('opening-sheet-body').innerHTML =
-      '<p class="op-blurb">' + esc(o.blurb) + '</p>' +
+      '<p class="op-blurb">' + esc(o.blurb) + '</p>' + guideGoalHtml(o) +
       '<div class="op-sec">Was macht der Gegner?</div>' +
       '<div class="op-list">' + rows + '</div>' +
-      '<button type="button" class="training-full-btn" onclick="OpeningTrainer.startRandom()">🎲 Gegner entscheidet — ich weiß nicht, was kommt</button>';
+      '<button type="button" class="training-full-btn" onclick="OpeningTrainer.startRandom()">🎲 Gegner entscheidet — ich weiß nicht, was kommt</button>' +
+      guideSectionsHtml(o);
+    el('opening-sheet-body').scrollTop = 0;
     setSheet(true);
   }
   function setSheet(open) {
@@ -340,7 +379,9 @@
     addXp(store, gained);
     save(store);
     try { touchStreak(); } catch (e) {}
-    T.feedback = '<span class="ot-ok ot-xp">+' + gained + ' XP</span> ' + esc(verdict);
+    var nextPlan = lineGuide(T.line).next;
+    T.feedback = '<span class="ot-ok ot-xp">+' + gained + ' XP</span> ' + esc(verdict) +
+      (nextPlan ? '<div class="ot-next"><span class="ot-next-lbl">So geht es weiter</span>' + esc(nextPlan) + '</div>' : '');
     Fx.end(endKind);
     renderAll();
   }
@@ -395,6 +436,10 @@
     el('ot-mode').textContent = T.phase === 'learn' ? 'Lernen' : 'Abfrage';
     el('ot-mode').className = 'ot-mode ' + (T.phase === 'learn' ? 'is-learn' : 'is-quiz');
     el('ot-bar').style.width = Math.round(100 * T.ply / T.line.moves.length) + '%';
+    var lg = lineGuide(T.line), og = GUIDES.OPENINGS[T.opening.id] || {};
+    el('ot-goal').innerHTML = showName && lg.goal
+      ? '<span class="ot-goal-lbl">🎯 Darum geht es</span>' + esc(lg.goal)
+      : '<span class="ot-goal-lbl">🎯 Dein Ziel</span>' + esc(og.goal || T.opening.blurb);
     el('ot-text').innerHTML = coachText(afterWrong);
     el('ot-moves').textContent = moveListText(T.ply) || '—';
 
@@ -402,12 +447,14 @@
     if (!T.done) {
       if (T.phase === 'quiz') btns.push(['💡 Tipp', 'OpeningTrainer.showHint()', 'btns', T.locked || T.hint === 'move']);
       btns.push(['↺ Von vorn', 'OpeningTrainer.restart()', 'btns', false]);
+      btns.push(['📖 Plan & Ziele', 'OpeningTrainer.openGuide()', 'btns', false]);
     } else {
       if (T.phase === 'learn') btns.push(['▶ Jetzt ohne Hilfe', 'OpeningTrainer.restart(\'quiz\')', 'btnp', false]);
       else {
         btns.push(['▶ Nächste Linie', 'OpeningTrainer.startNext(\'' + T.line.key + '\')', 'btnp', false]);
         btns.push(['↺ Nochmal', 'OpeningTrainer.restart()', 'btns', false]);
       }
+      btns.push(['📖 Plan & Ziele', 'OpeningTrainer.openGuide()', 'btns', false]);
       btns.push(['🦉 Tobold erklärt die Stellung', 'OpeningTrainer.explain()', 'btns', false]);
       if (T.line.side === 'w' && !game.game_over()) {
         btns.push(['♟ Gegen Tobold weiterspielen', 'OpeningTrainer.playOn()', 'btns', false]);
@@ -518,7 +565,7 @@
 
   global.OpeningTrainer = {
     isActive: function () { return T.active; },
-    renderHome: renderHome, openSheet: openSheet, closeSheet: closeSheet,
+    renderHome: renderHome, openSheet: openSheet, openGuide: openGuide, closeSheet: closeSheet,
     startLine: startLine, startNext: startNext, startRandom: startRandom,
     handleClick: handleClick, decorate: decorate, showHint: showHint,
     restart: restart, exit: exit, playOn: playOn, explain: explain

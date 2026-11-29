@@ -19,6 +19,7 @@
 <script src="stockfish-multipv-claude.js"></script>
 <script src="explain-prompt.js"></script>
 <script src="openings-catalog.js"></script>
+<script src="openings-guide.js"></script>
 <script src="fx.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
@@ -385,6 +386,15 @@ body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.open
 @keyframes fx-pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
 .ot-xp{display:inline-block;animation:fx-pop .45s ease-out;}
 @media (prefers-reduced-motion: reduce){.fx-ghost,.fx-burst,.ot-combo,.ot-xp,.sq.fx-check::before{animation:none}}
+.ot-goal{font-size:13px;font-weight:700;line-height:1.45;color:var(--app-text);background:rgba(240,192,64,.08);border:1px solid rgba(240,192,64,.25);border-radius:12px;padding:10px 12px;}
+.ot-goal-lbl,.ot-next-lbl{display:block;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#F0C040;margin-bottom:3px;}
+.ot-next{margin-top:10px;padding-top:10px;border-top:1px solid var(--app-border);}
+.og-sec{margin-top:18px;}
+.og-h{font-size:13px;font-weight:900;color:var(--app-text);margin-bottom:6px;}
+.og-p{font-size:14px;font-weight:600;line-height:1.5;color:var(--app-text);margin:0;}
+.og-list{margin:0;padding-left:18px;font-size:14px;font-weight:600;line-height:1.5;color:var(--app-text);}
+.og-list li{margin-bottom:6px;}
+.og-goal{margin-top:12px;padding:12px;border-radius:12px;background:rgba(240,192,64,.08);border:1px solid rgba(240,192,64,.25);}
 </style>
 </head>
 <body>
@@ -430,6 +440,7 @@ body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.open
       <span class="ot-mode" id="ot-mode"></span>
     </div>
     <div class="ot-progress"><div id="ot-bar" style="width:0"></div></div>
+    <div class="ot-goal" id="ot-goal"></div>
     <div class="ot-coach"><span class="ot-owl" aria-hidden="true">🦉</span><div class="ot-text" id="ot-text"></div></div>
     <div class="ot-moves" id="ot-moves"></div>
     <div class="ot-actions" id="ot-actions"></div>
