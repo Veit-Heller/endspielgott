@@ -18,6 +18,7 @@
 <script src="endgame-catalog.js"></script>
 <script src="stockfish-multipv-claude.js"></script>
 <script src="explain-prompt.js"></script>
+<script src="what-now.js"></script>
 <script src="openings-catalog.js"></script>
 <script src="openings-guide.js"></script>
 <script src="fx.js"></script>
@@ -395,6 +396,12 @@ body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.open
 .og-list{margin:0;padding-left:18px;font-size:14px;font-weight:600;line-height:1.5;color:var(--app-text);}
 .og-list li{margin-bottom:6px;}
 .og-goal{margin-top:12px;padding:12px;border-radius:12px;background:rgba(240,192,64,.08);border:1px solid rgba(240,192,64,.25);}
+.whatnow-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 20px);margin:0 10px 10px;min-height:40px;padding:8px 12px;border-radius:12px;border:1.5px solid rgba(240,192,64,.45);background:rgba(240,192,64,.1);color:#F0C040;font-family:'Nunito',sans-serif;font-size:14px;font-weight:900;cursor:pointer;}
+.whatnow-btn:active{transform:scale(.98);}
+.whatnow-btn:disabled{opacity:.6;cursor:wait;}
+.wn-q{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#F0C040;margin-top:10px;}
+.wn-q:first-child{margin-top:0;}
+.wn-a{font-size:14px;font-weight:600;line-height:1.5;color:var(--app-text);margin-top:2px;}
 </style>
 </head>
 <body>
@@ -524,6 +531,8 @@ body.opening-mode .training-hero-card,body.opening-mode .openings-card,body.open
       </button>
     </div>
     <div class="explain-box" id="explain-box"></div>
+    <button type="button" class="whatnow-btn" id="whatnow-btn" onclick="WhatNow.ask()" title="Tobold sagt dir, was droht, worum es geht und was du spielen solltest">🧭 Was jetzt?</button>
+    <div class="explain-box whatnow-box" id="whatnow-box"></div>
   </div>
 
   <!-- Endgame situation panel (zwischen Züge und Buttons) -->
@@ -1723,6 +1732,7 @@ var evalOutcome = null; // null | 'white-win' | 'black-win' | 'draw'
 /** Erhöht bei neuer Partie / Undo — async Engine-Callbacks brechen ab, kein hist/game-Müll */
 var playGen = 0;
 function bumpPlayGen() {
+  if (typeof WhatNow !== 'undefined') WhatNow.clear();
   playGen++;
 }
 /** true = stale, Callback beenden (busy frei, Zug-Anzeige passend) */
@@ -1902,6 +1912,7 @@ function handleClick(sq) {
       var res = game.move(mo);
       if (res) {
         Fx.move(res);
+        WhatNow.clear();
         lastMv = { from: sel, to: sq };
         sel = null;
         mvCnt++;

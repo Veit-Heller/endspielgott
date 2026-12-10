@@ -33,7 +33,8 @@ module.exports = async function handler(req, res) {
         // lehnt temperature/top_p/top_k mit 400 ab.
         model: 'claude-fable-5-2',
         max_tokens: 16000,
-        system: explainPrompt.EXPLAIN_SYSTEM_PROMPT,
+        // mode 'coach' = „Was jetzt?“ (Plan für die Stellung), sonst Erklärung eines gespielten Zugs.
+        system: body.mode === 'coach' ? explainPrompt.COACH_SYSTEM_PROMPT : explainPrompt.EXPLAIN_SYSTEM_PROMPT,
         messages: [{ role: 'user', content: content }]
       })
     });
