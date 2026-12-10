@@ -176,7 +176,7 @@
   }
 
   function ask() {
-    if (!game || generating) return;
+    if (!game || generating) { showText('Die Stellung wird noch vorbereitet — gleich noch einmal tippen.'); return; }
     if (game.game_over()) { showText('Die Partie ist vorbei — starte eine neue.'); return; }
     if (busy || game.turn() !== 'w') { showText('Warte kurz, bis Tobold gezogen hat — dann frag noch einmal.'); return; }
     if (!sfReady) { showText('Stockfish lädt noch.'); return; }
